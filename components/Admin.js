@@ -74,6 +74,15 @@ export default function Admin() {
     } catch (e) { say('Could not load: ' + e.message, true); }
   }, []);
 
+  const deleteCand = useCallback(async (sid, name) => {
+    try {
+      const r = await fetch('/api/admin/delete', { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ session_id: sid }) });
+      const j = await r.json().catch(() => ({}));
+      if (!r.ok) throw new Error(j.error || r.status);
+      setSel(null); say(`${name} deleted.`); load(roleId);
+    } catch (e) { say('Could not delete: ' + e.message, true); }
+  }, [load, roleId]);
+
   useEffect(() => {
     loadRoles().then((rs) => {
       if (!rs.length) return;
@@ -220,7 +229,7 @@ export default function Admin() {
             </div>
             <div className="panel" id="detail">
               {!s ? <div className="empty">Pick a candidate.</div> : (
-                <Detail s={s} cmp={ranked.find((x) => x.sid === cmp && x.sid !== s.sid)} setCmp={setCmp} others={ranked.filter((x) => x.sid !== s.sid)} questions={data.questions} settings={data.role} review={reviews[s.sid] || {}} updateReview={updateReview} say={say}
+                <Detail onDelete={deleteCand} s={s} cmp={ranked.find((x) => x.sid === cmp && x.sid !== s.sid)} setCmp={setCmp} others={ranked.filter((x) => x.sid !== s.sid)} questions={data.questions} settings={data.role} review={reviews[s.sid] || {}} updateReview={updateReview} say={say}
                   scoreOne={async () => { try { setScoring(true); say('Claude is scoring…'); const n = await scoreOne(s.sid, true); say(n ? 'Scored.' : 'No written answer to score.'); } catch (e) { say(e.message, true); } setScoring(false); }} canAI={data.ai} scoring={scoring} />
               )}
             </div>
@@ -235,7 +244,7 @@ export default function Admin() {
   );
 }
 
-function Detail({ s, cmp, setCmp, others, questions, settings, review, updateReview, scoreOne, canAI, scoring, say }) {
+function Detail({ onDelete, s, cmp, setCmp, others, questions, settings, review, updateReview, scoreOne, canAI, scoring, say }) {
   const b = band(s.fit, settings.bands);
   const sets = [];
   if (cmp) sets.push({ s: cmp, c: C.blue, o: 0.12 });
@@ -266,6 +275,7 @@ function Detail({ s, cmp, setCmp, others, questions, settings, review, updateRev
             {s.cv ? <a className="b sm" href={`/api/admin/file?id=${encodeURIComponent(s.cv.id)}`}>Download CV</a> : <span className="flag">no CV</span>}
             {s.linkedin && <a className="b ghost sm" href={s.linkedin} target="_blank" rel="noopener noreferrer">LinkedIn</a>}
             {s.portfolio && <a className="b ghost sm" href={s.portfolio} target="_blank" rel="noopener noreferrer">Portfolio</a>}
+            <DeleteButton s={s} onDelete={onDelete} />
           </div>
         </div>
       </div>
@@ -485,3 +495,11 @@ function RolesPanel({ roles, currentId, ai, onOpen, onCreated, say }) {
   );
 }
 export { Radar, Ring };
+
+function DeleteButton({ s, onDelete }) {
+  const [arm, setArm] = useState(false);
+  useEffect(() => { setArm(false); }, [s.sid]);
+  useEffect(() => { if (!arm) return; const t = setTimeout(() => setArm(false), 5000); return () => clearTimeout(t); }, [arm]);
+  if (!arm) return <button className="b ghost sm" style={{ color: '#b3412b', borderColor: '#e7b4a6' }} onClick={() => setArm(true)}>Delete</button>;
+  return <button className="b sm" style={{ background: '#b3412b', color: '#fff', borderColor: '#b3412b' }} onClick={() => { setArm(false); onDelete(s.sid, s.name); }}>Confirm: delete permanently</button>;
+}
