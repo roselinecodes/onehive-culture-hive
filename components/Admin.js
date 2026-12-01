@@ -100,7 +100,8 @@ export default function Admin() {
   const ranked = useMemo(() => cands.slice().sort((a, b) => (b.done - a.done) || (b.fit - a.fit)), [cands]);
   const q = search.trim().toLowerCase();
   const shown = ranked.filter((s) => (filter === 'all' || (filter === 'done' ? s.done : s.status === filter)) && (!q || (s.name + ' ' + s.email + ' ' + s.loc).toLowerCase().includes(q))).slice(0, 200);
-  useEffect(() => { if (!sel && ranked.length) setSel(ranked[0].sid); }, [ranked, sel]);
+  const autoPicked = useRef(false);
+  useEffect(() => { if (!autoPicked.current && !sel && ranked.length) { autoPicked.current = true; setSel(ranked[0].sid); } }, [ranked, sel]);
 
   const saveTimers = useRef({});
   function updateReview(sid, patch, immediate = true) {
@@ -501,5 +502,5 @@ function DeleteButton({ s, onDelete }) {
   useEffect(() => { setArm(false); }, [s.sid]);
   useEffect(() => { if (!arm) return; const t = setTimeout(() => setArm(false), 5000); return () => clearTimeout(t); }, [arm]);
   if (!arm) return <button className="b ghost sm" style={{ color: '#b3412b', borderColor: '#e7b4a6' }} onClick={() => setArm(true)}>Delete</button>;
-  return <button className="b sm" style={{ background: '#b3412b', color: '#fff', borderColor: '#b3412b' }} onClick={() => { setArm(false); onDelete(s.sid, s.name); }}>Confirm: delete permanently</button>;
+  return <button className="b sm" style={{ background: '#b3412b', color: '#fff', borderColor: '#b3412b' }} onClick={() => { const typed = (typeof window !== 'undefined' && window.prompt) ? window.prompt('Type the candidate\'s name to delete them permanently:\n' + s.name) : null; setArm(false); if (typed === null) return; if (typed.trim().toLowerCase() !== String(s.name || '').trim().toLowerCase()) { alert('Name did not match. Nothing was deleted.'); return; } onDelete(s.sid, s.name); }}>Delete {s.name} permanently</button>;
 }
